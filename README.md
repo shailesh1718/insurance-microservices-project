@@ -4,7 +4,7 @@ A Spring Boot-based microservices application for managing insurance customers, 
 
 ## Architecture
 
-The application consists of five microservices:
+The application consists of five Spring Boot services:
 
 | Service | Responsibility | Port |
 |---|---|---|
@@ -60,11 +60,12 @@ The application consists of five microservices:
 - Rate Limiter
 - Bulkhead
 
-### Tools
+### Tools and Infrastructure
 - Maven
 - IntelliJ IDEA
 - Postman
 - Docker
+- Docker Compose
 - Git
 - GitHub
 
@@ -158,7 +159,7 @@ Limits concurrent calls to protect the application from resource exhaustion.
 
 ## Database
 
-The project uses PostgreSQL.
+The project uses PostgreSQL 17.
 
 Separate databases are configured for the services:
 
@@ -168,59 +169,130 @@ Separate databases are configured for the services:
 
 Each service manages its own persistence layer using Spring Data JPA and Hibernate.
 
-## Docker
+## Docker and Containerization
 
-Docker images have been created for the microservices:
+The application is containerized using Docker and orchestrated through a single root-level `docker-compose.yml` file.
 
-- `api-gateway`
-- `auth-service`
-- `customer-service`
-- `eureka-server`
-- `policy-service`
+The deployment includes six containers:
 
-The project is currently being prepared for a unified Docker Compose deployment with PostgreSQL and all microservices running on a shared Docker network.
-
-## Project Structure
-
-```text
-Microservices-Insurance-Project/
-│
-├── api-gateway/
-├── auth-service/
-├── customer-service/
-├── eureka-server/
-├── policy-service/
-│
-├── .gitignore
-└── README.md
-```
-
-## Getting Started
-
-### Prerequisites
-
-- Java 17
-- Maven
 - PostgreSQL
-- Docker
-- IntelliJ IDEA (recommended)
+- Eureka Server
+- Auth Service
+- Customer Service
+- Policy Service
+- API Gateway
 
-### Configuration
+### Docker Implementation
 
-Configure the required environment variables before running the services:
+- Multi-stage Dockerfiles for Spring Boot services
+- Centralized orchestration using Docker Compose
+- Shared Docker network for inter-service communication
+- Persistent PostgreSQL storage using a named Docker volume
+- Environment-based configuration for application settings and secrets
+- Container health checks using Spring Boot Actuator
+- Dependency management using Docker Compose health conditions
+- Automatic container restart policies
 
-```text
-DB_USERNAME
-DB_PASSWORD
-JWT_SECRET
-INTERNAL_API_KEY
+### Docker Deployment
+
+#### Prerequisites
+
+- Docker Desktop
+- Docker Compose
+- Git
+
+#### 1. Clone the repository
+
+```bash
+git clone https://github.com/shailesh1718/insurance-microservices-project.git
+cd insurance-microservices-project
 ```
 
-Do not commit credentials or secret values to GitHub.
+#### 2. Configure environment variables
 
-### Running the Services
+Create a root-level `.env` file containing:
 
-The services can be run individually during development.
+```properties
+DB_USERNAME=your_database_username
+DB_PASSWORD=your_database_password
+JWT_SECRET=your_jwt_secret
+INTERNAL_API_KEY=your_internal_api_key
+```
+
+Replace the placeholder values with your own credentials and secrets.
+
+The repository also contains service-specific `.env.docker` files that provide Docker networking and service configuration.
+
+Do not commit `.env` or any files containing actual credentials or secrets.
+
+#### 3. Create the external Docker network and volume
+
+The Compose configuration uses an externally managed network and PostgreSQL volume.
+
+Create them before starting the application:
+
+```bash
+docker network create insurance-network
+docker volume create postgres-data
+```
+
+#### 4. Build and start all services
+
+```bash
+docker compose up -d --build
+```
+
+This builds the service images and starts PostgreSQL and all five Spring Boot services.
+
+#### 5. Verify container status
+
+```bash
+docker compose ps
+```
+
+Wait until all six containers report a healthy status.
+
+#### 6. Access the application
+
+| Component | URL |
+|---|---|
+| API Gateway | http://localhost:8079 |
+| Eureka Dashboard | http://localhost:8761 |
+| PostgreSQL | localhost:5434 |
+
+Client requests should be routed through the API Gateway.
+
+#### Useful Docker Commands
+
+View logs:
+
+```bash
+docker compose logs -f
+```
+
+View logs for a specific service:
+
+```bash
+docker compose logs -f customer-service
+```
+
+Stop the application:
+
+```bash
+docker compose down
+```
+
+Restart services:
+
+```bash
+docker compose up -d
+```
+
+Note: `docker compose down` does not remove the external PostgreSQL volume. PostgreSQL data is persisted separately.
+
+### Running Services Individually
+
+The services can also be run individually during development.
 
 Recommended startup order:
 
@@ -231,21 +303,44 @@ Recommended startup order:
 5. Policy Service
 6. API Gateway
 
-Once the services are running, the Eureka dashboard can be accessed at:
+Configure the required environment variables and database connections before starting the services.
+
+## Project Structure
 
 ```text
-http://localhost:8761
-```
-
-The API Gateway is available at:
-
-```text
-http://localhost:8079
+Microservices-Insurance-Project/
+│
+├── api-gateway/
+│   ├── Dockerfile
+│   └── .env.docker
+│
+├── auth-service/
+│   ├── Dockerfile
+│   └── .env.docker
+│
+├── customer-service/
+│   ├── Dockerfile
+│   └── .env.docker
+│
+├── eureka-server/
+│   └── Dockerfile
+│
+├── policy-service/
+│   ├── Dockerfile
+│   └── .env.docker
+│
+├── postgres/
+│   └── init/
+│       └── 01-create-databases.sql
+│
+├── .env                 # Local secrets; not committed
+├── .gitignore
+├── docker-compose.yml
+└── README.md
 ```
 
 ## Future Enhancements
 
-- Unified Docker Compose deployment
 - Kafka-based asynchronous communication
 - Notification Service
 - CI/CD pipeline

@@ -1,0 +1,160 @@
+
+services:
+
+  postgres:
+    image: postgres:17
+    container_name: postgres-container
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d
+    networks:
+      - insurance-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  eureka-server:
+    build:
+      context: ./eureka-server
+      dockerfile: Dockerfile
+    image: eureka-server:1.0
+    container_name: eureka-container
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    environment:
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "false"
+      EUREKA_CLIENT_FETCH_REGISTRY: "false"
+      EUREKA_INSTANCE_HOSTNAME: eureka-container
+    networks:
+      - insurance-network
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8761/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    image: auth-service:1.0
+    container_name: auth-container
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    env_file:
+      - ./.env
+      - ./auth-service/.env.docker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - insurance-network
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8083/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+  customer-service:
+    build:
+      context: ./customer-service
+      dockerfile: Dockerfile
+    image: customer-service:1.0
+    container_name: customer-container
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    env_file:
+      - ./.env
+      - ./customer-service/.env.docker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - insurance-network
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8081/actuator/health/readiness" ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+  policy-service:
+    build:
+      context: ./policy-service
+      dockerfile: Dockerfile
+    image: policy-service:1.0
+    container_name: policy-container
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    env_file:
+      - ./.env
+      - ./policy-service/.env.docker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - insurance-network
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8082/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    image: api-gateway:1.0
+    container_name: api-gateway-container
+    restart: unless-stopped
+    ports:
+      - "8079:8079"
+    env_file:
+      - ./.env
+      - ./api-gateway/.env.docker
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      customer-service:
+        condition: service_healthy
+      policy-service:
+        condition: service_healthy
+    networks:
+      - insurance-network
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8079/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+volumes:
+  postgres-data:
+    external: true
+
+networks:
+  insurance-network:
+    external: true
