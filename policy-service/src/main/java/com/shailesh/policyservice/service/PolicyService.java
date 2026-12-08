@@ -4,6 +4,7 @@ package com.shailesh.policyservice.service;
 import com.shailesh.policyservice.client.AuthServiceClient;
 import com.shailesh.policyservice.client.CustomerClient;
 import com.shailesh.policyservice.dto.CustomerResponseDto;
+import com.shailesh.policyservice.dto.PolicyEvent;
 import com.shailesh.policyservice.dto.PolicyRequestDto;
 import com.shailesh.policyservice.dto.PolicyResponseDto;
 import com.shailesh.policyservice.entity.Policy;
@@ -15,11 +16,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
+//ApplicationEventPublisher is a Spring mechanism for publishing events inside the same Spring Boot application. It does not communicate with Kafka directly.
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +31,7 @@ public class PolicyService {
     private final PolicyRepository policyRepository;
     private final CustomerClient customerClient;
     private final AuthServiceClient authServiceClient;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${internal.api.key}")
     private String internalApiKey;
@@ -69,6 +73,19 @@ public class PolicyService {
         );
 
         Policy savedPolicy = policyRepository.save(policy);
+
+        PolicyEvent policyEvent = new PolicyEvent(
+                UUID.randomUUID().toString(),
+                "POLICY_CREATED",
+                1,
+                Instant.now(),
+                savedPolicy.getPolicyNumber(),
+                savedPolicy.getCustomerId(),
+                savedPolicy.getPlanName().name(),
+                savedPolicy.getPremium(),
+                savedPolicy.getSumAssured()
+        );
+        eventPublisher.publishEvent(policyEvent);
 
         return mapToResponseDto(savedPolicy);
     }
