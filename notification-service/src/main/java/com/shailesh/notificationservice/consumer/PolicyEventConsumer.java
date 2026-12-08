@@ -14,7 +14,9 @@ public class PolicyEventConsumer {
     public PolicyEventConsumer(NotificationService notificationService) {
         this.notificationService = notificationService;
     }
-//The topic identifies which messages you want to consume; the consumer group identifies which group of consumers you belong to.
+
+    //The topic identifies which messages you want to consume; the consumer group identifies which group of consumers you belong to.
+    //on retry the below method gets triggered
     @KafkaListener(topics = "policy-events", groupId = "${spring.kafka.consumer.group-id}")
     public void consumePolicyEvent(PolicyEvent event) {
 
