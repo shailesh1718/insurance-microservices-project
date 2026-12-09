@@ -23,6 +23,13 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 //ApplicationEventPublisher is a Spring mechanism for publishing events inside the same Spring Boot application. It does not communicate with Kafka directly.
+import com.shailesh.policyservice.entity.OutboxEvent;
+import com.shailesh.policyservice.enums.OutboxEventStatus;
+import com.shailesh.policyservice.repository.OutboxEventRepository;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+
+
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +39,8 @@ public class PolicyService {
     private final CustomerClient customerClient;
     private final AuthServiceClient authServiceClient;
     private final ApplicationEventPublisher eventPublisher;
+    private final OutboxEventRepository outboxEventRepository;
+    private final ObjectMapper objectMapper;
 
     @Value("${internal.api.key}")
     private String internalApiKey;
@@ -74,8 +83,10 @@ public class PolicyService {
 
         Policy savedPolicy = policyRepository.save(policy);
 
+        UUID eventId = UUID.randomUUID();
+
         PolicyEvent policyEvent = new PolicyEvent(
-                UUID.randomUUID().toString(),
+                eventId.toString(),
                 "POLICY_CREATED",
                 1,
                 Instant.now(),
@@ -85,7 +96,23 @@ public class PolicyService {
                 savedPolicy.getPremium(),
                 savedPolicy.getSumAssured()
         );
-        eventPublisher.publishEvent(policyEvent);
+
+        try {
+            OutboxEvent outboxEvent = new OutboxEvent();
+
+            outboxEvent.setEventId(eventId);
+            outboxEvent.setAggregateType("POLICY");
+            outboxEvent.setAggregateId(savedPolicy.getPolicyNumber());
+            outboxEvent.setEventType("POLICY_CREATED");
+            outboxEvent.setPayload(objectMapper.writeValueAsString(policyEvent));
+            outboxEvent.setStatus(OutboxEventStatus.PENDING);
+            outboxEvent.setCreatedAt(Instant.now());
+
+            outboxEventRepository.save(outboxEvent);
+
+        } catch (JacksonException exception) {
+            throw new IllegalStateException("Failed to serialize policy event for outbox", exception);
+        }
 
         return mapToResponseDto(savedPolicy);
     }
