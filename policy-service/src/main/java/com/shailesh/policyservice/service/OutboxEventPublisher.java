@@ -53,6 +53,7 @@ public class OutboxEventPublisher {
                     policyEvent
             ).get(10, TimeUnit.SECONDS);
             //The PostgreSQL transaction cannot roll back a message that Kafka has already accepted.
+            //Duplicate publishing possible if the Service crashed before changing status to PUBLISHED
             outboxEvent.setStatus(OutboxEventStatus.PUBLISHED);
             outboxEvent.setPublishedAt(Instant.now());
 
