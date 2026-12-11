@@ -1,7 +1,7 @@
-
 package com.shailesh.notificationservice.dto;
 
 import com.shailesh.notificationservice.enums.PolicyEventType;
+import com.shailesh.notificationservice.enums.PremiumPaymentFrequency;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -15,6 +15,7 @@ public record PolicyEvent(
         Long customerId,
         String planName,
         BigDecimal premium,
-        BigDecimal sumAssured
+        BigDecimal sumAssured,
+        PremiumPaymentFrequency premiumPaymentFrequency
 ) {
 }

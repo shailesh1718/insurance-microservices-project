@@ -4,6 +4,8 @@ package com.shailesh.policyservice.dto;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import com.shailesh.policyservice.enums.PremiumPaymentFrequency;
+
 public record PolicyEvent(
         String eventId,
         String eventType,
@@ -13,7 +15,7 @@ public record PolicyEvent(
         Long customerId,
         String planName,
         BigDecimal premium,
-        BigDecimal sumAssured
+        BigDecimal sumAssured,
+        PremiumPaymentFrequency premiumPaymentFrequency
 ) {
 }
-

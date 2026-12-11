@@ -88,13 +88,14 @@ public class PolicyService {
         PolicyEvent policyEvent = new PolicyEvent(
                 eventId.toString(),
                 "POLICY_CREATED",
-                1,
+                2,
                 Instant.now(),
                 savedPolicy.getPolicyNumber(),
                 savedPolicy.getCustomerId(),
                 savedPolicy.getPlanName().name(),
                 savedPolicy.getPremium(),
-                savedPolicy.getSumAssured()
+                savedPolicy.getSumAssured(),
+                savedPolicy.getPremiumPaymentFrequency()
         );
 
         try {
